@@ -135,11 +135,10 @@ async function Dashboard() {
                     {PERMISSION_LABELS[permission]}
                   </span>
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold tracking-wide uppercase ring-1 ${
-                      allowed
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold tracking-wide uppercase ring-1 ${allowed
                         ? "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/20"
                         : "bg-slate-50 text-slate-400 ring-slate-200 dark:bg-white/5 dark:text-slate-500 dark:ring-white/10"
-                    }`}
+                      }`}
                   >
                     <span className={`size-1 rounded-full ${allowed ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600"}`} />
                     {allowed ? "Allowed" : "Denied"}
@@ -206,12 +205,7 @@ async function Dashboard() {
   );
 }
 
-function StatCard({
-  label,
-  value,
-  hint,
-  tone = "slate",
-}: {
+function StatCard({ label, value, hint, tone = "slate"}: {
   label: string;
   value: string;
   hint: string;
