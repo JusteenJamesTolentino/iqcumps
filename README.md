@@ -2,6 +2,14 @@
 
 QCUMPS is an offline-first scheduling and attendance app built with Next.js App Router, React, TypeScript, and a local SQLite database. This guide describes the current implementation and how its files fit together.
 
+## Requirements
+
+- **Node.js 22.13 or newer**, which provides the built-in `node:sqlite` API used by this project. Installing Node.js also installs `npm`.
+- **A modern web browser** to use the application.
+- **Visual Studio Code (recommended)** for editing the project. VS Code is not required to run it; another editor can be used. Install it from [code.visualstudio.com](https://code.visualstudio.com/).
+- **Git (only if cloning)**. Git is not needed if you download the repository as a ZIP.
+- **Internet access during setup** to clone/download the source and install npm dependencies. The app stores its data in local SQLite.
+
 ## Get the source code
 
 ### Clone with Git
@@ -21,7 +29,7 @@ On the repository's GitHub page, select **Code** → **Download ZIP**, then extr
 
 ## Getting started
 
-Install dependencies and start the development server:
+Open the project folder in VS Code (for example, run `code .` from the project directory, or use **File** → **Open Folder**). In the VS Code terminal, install dependencies and start the development server:
 
 ```bash
 npm install
