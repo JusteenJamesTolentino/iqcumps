@@ -14,17 +14,44 @@ This codebase follows a strict **Model-View-Controller (MVC)** separation on top
 
 | Layer | Directory | Responsibility |
 | --- | --- | --- |
-| **Database** | `lib/db.ts` | Singleton `DatabaseSync` (`node:sqlite`) connection to `data/qcumps.db`, schema initialization, WAL mode, foreign keys, and default seeding. |
-| **Models** | `models/*.model.ts` | Pure SQLite queries and data types (`role.model.ts`, `user.model.ts`, `schedule.model.ts`). No HTTP or UI logic. |
-| **Controllers** | `controllers/*.controller.ts` | Business logic, input validation, and RBAC permission enforcement (`auth.controller.ts`, `schedule.controller.ts`, `user.controller.ts`). |
-| **Views & Routes** | `app/**` | Thin Next.js pages (`app/page.tsx`, `app/auth/page.tsx`, `app/settings/page.tsx`) and thin REST route handlers (`app/api/**/route.ts`) that delegate all logic to controllers. |
+| **Database** | `lib/db.ts` | Singleton `DatabaseSync` (`node:sqlite`) connection to `data/qcumps.db`, schema versioning/migration, WAL mode, foreign keys, and demo seeding. |
+| **Models** | `models/*.model.ts` | Pure SQLite queries and data types (`role`, `user`, `session`, `schedule`, `attendance`). No HTTP or UI logic. |
+| **Controllers** | `controllers/*.controller.ts` | Business logic, input validation, and RBAC permission enforcement (`auth`, `schedule`, `user`, `attendance`). |
+| **Session helpers** | `lib/session.ts` | Server-only `getOptionalSessionUser()` / `requireSessionUser()`; reads the httpOnly cookie and redirects when unauthenticated/unauthorized. |
+| **Views & Routes** | `app/**` | Thin Next.js pages and thin REST route handlers (`app/api/**/route.ts`) that delegate all logic to controllers. |
 
 ### Rules for Contributing / AI Agents
 1. **Never query `getDb()` directly from `app/` pages or `app/api/` routes.** Always go through a **Controller**, which calls a **Model**.
 2. **Enforce RBAC in Controllers** using `hasPermission(role, permission)` from `controllers/auth.controller.ts`.
 3. **Keep it offline:** Never add external database drivers or cloud services. Use `node:sqlite` (`DatabaseSync`) and `node:crypto` (`scryptSync` + `timingSafeEqual`).
-4. **TypeScript & `node:sqlite`:** Ambient types for `node:sqlite` live in `types/node-sqlite.d.ts` (since `@types/node` is `^20`). Update that file if you use additional `node:sqlite` APIs.
+4. **TypeScript & `node:sqlite`:** Ambient types for `node:sqlite` live in `types/node-sqlite.d.ts` (since `@types/node` is `^20`). Update that file when using additional `node:sqlite` APIs.
 5. **Local DB files:** `data/qcumps.db` (and `-wal` / `-shm`) are gitignored and auto-created on first run.
+6. **Synchronous SQLite + Cache Components:** Any component that reads the session must sit behind a `<Suspense>` boundary, and `lib/session.ts` calls `await connection()` before touching `node:sqlite`/`new Date()` so pages are not prerendered with stale data.
+7. **Server → Client props:** `node:sqlite` returns null-prototype row objects. Copy rows with a plain-object mapping (see `toPlainRows` in `controllers/attendance.controller.ts`) before passing them into Client Components.
+8. **Never expose elevated roles through public registration.** `AuthController.register` always creates a `student` account; elevated roles are provisioned by an administrator.
+
+---
+
+## Authentication & RBAC
+
+- **Username-based login** (`POST /api/auth/login`) with optional `role` assertion; a mismatch returns `403`.
+- **Sessions** live in the SQLite `sessions` table; the browser holds a random token in the httpOnly `qcumps_session` cookie. Only a SHA-256 hash of the token is stored server-side.
+- **Password hashing:** `scrypt` with a per-user random salt and `timingSafeEqual` comparison (`models/user.model.ts`).
+- **Route protection:** `proxy.ts` redirects signed-in users away from `/auth`; `requireSessionUser(permission)` redirects unauthenticated users to `/auth` and unauthorized roles to their role home.
+- **API protection:** every `/api/*` handler resolves the session itself and returns `401`/`403`; controllers re-check permissions for defense in depth.
+
+### Routes
+| Route | Access |
+| --- | --- |
+| `/` | Any signed-in role (dashboard; schedules only when `schedule:read`) |
+| `/attendance` | Any role with `attendance:access` (all current roles) |
+| `/settings` | Roles with `settings:manage` (admin2, department, staff) |
+| `/auth` | Guests only |
+| `POST /api/auth/login` | Public |
+| `POST /api/auth/register` | Public, creates `student` accounts only |
+| `POST /api/auth/logout` | Signed-in users |
+| `GET /api/auth/me` | Signed-in users |
+| `GET/POST /api/attendance` | Roles with `attendance:access` |
 
 ---
 
@@ -32,7 +59,9 @@ This codebase follows a strict **Model-View-Controller (MVC)** separation on top
 
 - `roles`: `id`, `name` (unique), `description`
 - `users`: `id`, `username` (unique), `full_name`, `password_hash`, `role_id` (FK -> `roles.id`), `created_at`
+- `sessions`: `token_hash` (PK), `user_id` (FK -> `users.id`), `expires_at`, `created_at`
 - `schedules`: `id`, `title`, `description`, `room`, `start_time`, `end_time`, `created_by` (FK -> `users.id`), `created_at`
+- `attendance`: `id`, `user_id`, `schedule_id`, `status` (`present`/`late`/`absent`), `marked_at`, unique `(user_id, schedule_id)`
 
 ### Seeded Roles & Permissions
 | Role | Description | Permissions |
@@ -43,9 +72,22 @@ This codebase follows a strict **Model-View-Controller (MVC)** separation on top
 | `staff` | Same privileges as `admin2` | `data:set`, `schedule:read`, `schedule:delete`, `settings:manage`, `attendance:access` |
 | `student` | Attendance system only | `attendance:access` |
 
-Default local account (seeded automatically when `users` is empty):
-- **Username:** `admin1`
-- **Password:** `admin123`
+### Demo Accounts (auto-seeded, password `admin123`)
+| Username | Role |
+| --- | --- |
+| `admin1` | admin1 |
+| `admin2` | admin2 |
+| `department` | department |
+| `staff` | staff |
+| `student` | student |
+
+---
+
+## UI Notes
+- Tailwind CSS v4 with brand tokens in `app/globals.css` (`--brand`, `--brand-strong`, `qc-*` animations).
+- Auth screen: `app/auth/page.tsx` (brand panel) + `app/auth/auth-form.tsx` (client form: tabs, role pills, password toggle, inline validation, demo-account quick fill).
+- App shell: `app/(app)/layout.tsx` with a session-aware `navbar.tsx` inside `<Suspense>` and a client `logout-button.tsx`.
+- Role display metadata (label, colors, demo credentials) lives in `lib/roles.ts`; permission labels in `lib/permissions.ts`.
 
 ---
 

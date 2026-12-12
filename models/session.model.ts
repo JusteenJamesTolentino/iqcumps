@@ -3,7 +3,8 @@ import { getDb } from "@/lib/db";
 import type { UserWithRole } from "@/models/user.model";
 
 export const SESSION_COOKIE_NAME = "qcumps_session";
-const SESSION_DURATION_DAYS = 7;
+const REMEMBERED_DURATION_DAYS = 7;
+const SESSION_DURATION_HOURS = 12;
 
 function hashToken(rawToken: string): string {
   return createHash("sha256").update(rawToken).digest("hex");
@@ -12,16 +13,18 @@ function hashToken(rawToken: string): string {
 export interface CreatedSession {
   token: string;
   expiresAt: Date;
+  remembered: boolean;
 }
 
 export const SessionModel = {
-  create(userId: number): CreatedSession {
+  create(userId: number, remembered = true): CreatedSession {
     const db = getDb();
     const token = randomBytes(32).toString("hex");
     const tokenHash = hashToken(token);
-    const expiresAt = new Date(
-      Date.now() + SESSION_DURATION_DAYS * 24 * 60 * 60 * 1000
-    );
+    const durationMs = remembered
+      ? REMEMBERED_DURATION_DAYS * 24 * 60 * 60 * 1000
+      : SESSION_DURATION_HOURS * 60 * 60 * 1000;
+    const expiresAt = new Date(Date.now() + durationMs);
 
     // Opportunistically clean expired sessions
     db.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(
@@ -32,7 +35,7 @@ export const SessionModel = {
       "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)"
     ).run(tokenHash, userId, expiresAt.toISOString());
 
-    return { token, expiresAt };
+    return { token, expiresAt, remembered };
   },
 
   findUserByToken(rawToken: string): UserWithRole | null {

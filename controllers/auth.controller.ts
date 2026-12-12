@@ -1,4 +1,5 @@
 import { RoleModel, type RoleName } from "@/models/role.model";
+import { SessionModel, type CreatedSession } from "@/models/session.model";
 import { UserModel, type UserWithRole } from "@/models/user.model";
 
 export type Permission =
@@ -26,54 +27,128 @@ const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
   student: ["attendance:access"],
 };
 
+const USERNAME_PATTERN = /^[a-zA-Z0-9._-]{3,32}$/;
+
 export function hasPermission(role: RoleName, permission: Permission): boolean {
   return ROLE_PERMISSIONS[role]?.includes(permission) ?? false;
 }
 
+export function getPermissionsForRole(role: RoleName): Permission[] {
+  return ROLE_PERMISSIONS[role] ?? [];
+}
+
+export function getDefaultRouteForRole(role: RoleName): string {
+  if (role === "student") {
+    return "/attendance";
+  }
+  return "/";
+}
+
 export const AuthController = {
-  login(username: string, password: string): { user: UserWithRole } | { error: string; status: number } {
-    if (!username.trim() || !password) {
+  login(
+    username: string,
+    password: string,
+    expectedRole?: RoleName,
+    remember = true
+  ):
+    | { user: UserWithRole; session: CreatedSession; redirectTo: string }
+    | { error: string; status: number } {
+    const normalizedUsername = username.trim().toLowerCase();
+
+    if (!normalizedUsername || !password) {
       return { error: "Username and password are required.", status: 400 };
     }
 
-    const user = UserModel.verifyCredentials(username.trim(), password);
+    // Try normalized lowercase first, then exact trimmed username for case-preserved legacy usernames
+    const user =
+      UserModel.verifyCredentials(normalizedUsername, password) ??
+      UserModel.verifyCredentials(username.trim(), password);
+
     if (!user) {
       return { error: "Invalid username or password.", status: 401 };
     }
 
-    return { user };
+    if (expectedRole && user.role_name !== expectedRole) {
+      return {
+        error: `Account '@${user.username}' belongs to role '${user.role_name}', not '${expectedRole}'.`,
+        status: 403,
+      };
+    }
+
+    const session = SessionModel.create(user.id, remember);
+    return {
+      user,
+      session,
+      redirectTo: getDefaultRouteForRole(user.role_name),
+    };
   },
 
   register(input: {
     username: string;
     fullName: string;
     password: string;
-    roleName: RoleName;
-  }): { user: UserWithRole } | { error: string; status: number } {
-    if (!input.username.trim() || !input.fullName.trim() || input.password.length < 6) {
+  }):
+    | { user: UserWithRole; session: CreatedSession; redirectTo: string }
+    | { error: string; status: number } {
+    const normalizedUsername = input.username.trim().toLowerCase();
+    const fullName = input.fullName.trim();
+
+    if (!normalizedUsername || !fullName) {
+      return { error: "Username and full name are required.", status: 400 };
+    }
+
+    if (!USERNAME_PATTERN.test(normalizedUsername)) {
       return {
-        error: "Username, full name, and a password of at least 6 characters are required.",
+        error:
+          "Username must be 3–32 characters using letters, numbers, dots (.), underscores (_), or hyphens (-).",
         status: 400,
       };
     }
 
-    const existing = UserModel.findByUsername(input.username.trim());
-    if (existing) {
-      return { error: "Username is already taken.", status: 409 };
+    if (input.password.length < 6) {
+      return {
+        error: "Password must be at least 6 characters long.",
+        status: 400,
+      };
     }
 
-    const role = RoleModel.findByName(input.roleName);
+    const existing =
+      UserModel.findByUsername(normalizedUsername) ??
+      UserModel.findByUsername(input.username.trim());
+    if (existing) {
+      return { error: `Username '@${normalizedUsername}' is already taken.`, status: 409 };
+    }
+
+    // Public self-registration is limited to the lowest-privilege role.
+    // Elevated roles are provisioned by an administrator.
+    const role = RoleModel.findByName("student");
     if (!role) {
-      return { error: `Unknown role: ${input.roleName}`, status: 400 };
+      return { error: "Student role is not configured.", status: 500 };
     }
 
     const user = UserModel.create({
-      username: input.username,
-      fullName: input.fullName,
+      username: normalizedUsername,
+      fullName,
       password: input.password,
       roleId: role.id,
     });
 
-    return { user };
+    const session = SessionModel.create(user.id);
+
+    return {
+      user,
+      session,
+      redirectTo: getDefaultRouteForRole(user.role_name),
+    };
+  },
+
+  getSessionUser(token: string | undefined): UserWithRole | null {
+    if (!token) return null;
+    return SessionModel.findUserByToken(token);
+  },
+
+  logout(token: string | undefined): void {
+    if (!token) return;
+    SessionModel.deleteByToken(token);
   },
 };
