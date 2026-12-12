@@ -2,6 +2,23 @@
 
 QCUMPS is an offline-first scheduling and attendance app built with Next.js App Router, React, TypeScript, and a local SQLite database. This guide describes the current implementation and how its files fit together.
 
+## Get the source code
+
+### Clone with Git
+
+Make sure Git is installed, then run:
+
+```bash
+git clone https://github.com/JusteenJamesTolentino/iqcumps.git
+cd iqcumps
+```
+
+If GitHub reports that you do not have access, sign in with an account that has permission to view the repository.
+
+### Download as a ZIP
+
+On the repository's GitHub page, select **Code** → **Download ZIP**, then extract the archive. Open a terminal in the extracted project folder before following the setup steps below.
+
 ## Getting started
 
 Install dependencies and start the development server:
