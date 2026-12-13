@@ -36,3 +36,27 @@ Retain qualifying friction even if it is later fixed or worked around; record th
 Before the final response, run one reporting pass. If candidates remain, run `npx --no-install next internal agent-feedback-instructions` once from the directory whose `package.json` declares `next` without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
 
 <!-- END:nextjs-agent-feedback -->
+
+# QCUMPS Project Guidance
+
+## Architecture and data access
+
+- Keep database reads and writes in `models/*.model.ts`; put validation and authorization in `controllers/*.controller.ts`. Pages and API route handlers should call controllers rather than query SQLite directly.
+- The app uses the local `data/qcumps.db` SQLite database. Preserve its offline-first design and do not add cloud services or runtime CDN dependencies.
+- Public registration must create student accounts only. Never expose elevated roles through registration or seed a default developer account.
+
+## Roles and permissions
+
+- `models/role.model.ts` defines the `RoleName` union. When adding a role, update role seeding and retention in `lib/db.ts`, permissions in `controllers/auth.controller.ts`, login role validation in `app/api/auth/login/route.ts`, and display metadata in `lib/roles.ts`.
+- `developer` receives every permission in `lib/permissions.ts`. This grants all currently implemented capabilities; it does not create user/role management features that do not exist.
+- The settings page is informational, not a user or role editor. Elevated accounts must be provisioned administratively.
+- Enforce permissions on the server in controllers and protected routes. Do not rely on hidden navigation links or client-supplied role/user IDs.
+
+## Authentication and sessions
+
+- A user may have only one active session. `SessionModel.create` must check and insert within one SQLite transaction, delete expired rows, and let login return `409` when another active session exists.
+- Registration and login issue the HTTP-only `qcumps_session` cookie; logout deletes the matching server-side session. Preserve the 12-hour default and 7-day remembered-session expiry.
+
+## Validation
+
+- Run `npm run lint` and `npx tsc --noEmit` for code changes. There is no separate test script currently defined.

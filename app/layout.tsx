@@ -18,6 +18,11 @@ export const metadata: Metadata = {
     template: "%s | QCUMPS",
   },
   description: "QCU Multi-Purpose System for scheduling and campus management.",
+  icons: {
+    icon: "/qcu-logo.png",
+    shortcut: "/qcu-logo.png",
+    apple: "/qcu-logo.png",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -38,6 +38,8 @@ npm run dev
 
 Open the local URL printed by Next.js (usually `http://localhost:3000`). The database is created at `data/qcumps.db` the first time the server accesses it. It is local to this app instance; it is not a shared or remote database.
 
+To open the development server from another device on the same LAN, use the host computer's private IP address, such as `http://192.168.1.25:3000`. The development configuration automatically allows private IPv4 addresses assigned to the host's network interfaces for Next.js dev-only origin checks. Restart the dev server after a network or IP change. This does not enable broad CORS access for the API.
+
 Other project commands:
 
 ```bash
@@ -146,6 +148,7 @@ For new protected actions, identify the signed-in user from the session cookie o
 ## Authentication and permissions
 
 - Login and registration are handled by `/api/auth/login` and `/api/auth/register`. A successful response sets the `qcumps_session` HTTP-only cookie.
+- Each account can have only one active session. A second login is rejected until the existing session is logged out or expires (12 hours without “Keep me signed in,” or 7 days with it).
 - Session tokens are stored as SHA-256 hashes in the SQLite `sessions` table. Passwords are stored as salted `scrypt` hashes.
 - `lib/session.ts` reads the cookie and provides `getOptionalSessionUser()` and `requireSessionUser()`. The latter redirects unauthenticated users to `/auth` and redirects users who lack a requested permission to their role's default page.
 - `proxy.ts` redirects an already signed-in user away from `/auth`. It is not the authorization boundary; protected pages and controller actions must still check the session and permission.
@@ -155,9 +158,12 @@ The permission assignments are defined in `controllers/auth.controller.ts`:
 
 | Role | Permissions |
 | --- | --- |
-| Admin 1 | `data:create`, `schedule:read`, `schedule:create`, `attendance:access` |
+| Admin 1 | `data:create`, `schedule:read`, `schedule:create` |
 | Admin 2, Department, Staff | `data:set`, `schedule:read`, `schedule:delete`, `settings:manage`, `attendance:access` |
 | Student | `attendance:access` |
+| Developer | All permissions currently defined in `lib/permissions.ts` |
+
+The Developer role is provisioned without a default demo account because it grants full access. It can use every currently implemented permission, but does not add user or role editing features. The settings page is informational; assign this role only to a trusted account through administrative database provisioning. When adding permissions, update `lib/permissions.ts` so the Developer role receives them.
 
 `lib/roles.ts` contains role labels and visual metadata; `lib/permissions.ts` contains the permission labels used in the UI.
 
@@ -187,7 +193,15 @@ The `data/` directory is local runtime state, not a database migration or synchr
 
 ## Demo accounts
 
-The sign-in screen provides local demo accounts for each role. On a fresh database, the seeded accounts use the password `admin123`. These are for local development/demo use only; change or remove the seed credentials before using the application in any real deployment.
+On a fresh database, the following local demo accounts are seeded. These accounts are for local development and demonstration use only; change or remove the seed credentials before using the application in any real deployment.
+
+| Role | Full name | Username | Password |
+| --- | --- | --- | --- |
+| Admin 1 | Alex Dizon | `admin1` | `admin123` |
+| Admin 2 | Bea Salazar | `admin2` | `admin123` |
+| Department | Cara Mendoza | `department` | `admin123` |
+| Staff | Dino Villanueva | `staff` | `admin123` |
+| Student | Ella Navarro | `student` | `admin123` |
 
 ## Adding a feature
 

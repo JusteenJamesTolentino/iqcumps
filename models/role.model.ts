@@ -1,6 +1,12 @@
 import { getDb } from "@/lib/db";
 
-export type RoleName = "department" | "staff" | "student" | "admin1" | "admin2";
+export type RoleName =
+  | "department"
+  | "staff"
+  | "student"
+  | "admin1"
+  | "admin2"
+  | "developer";
 
 export interface Role {
   id: number;

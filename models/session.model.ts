@@ -17,23 +17,38 @@ export interface CreatedSession {
 }
 
 export const SessionModel = {
-  create(userId: number, remembered = true): CreatedSession {
+  create(userId: number, remembered = true): CreatedSession | null {
     const db = getDb();
     const token = randomBytes(32).toString("hex");
     const tokenHash = hashToken(token);
-    const durationMs = remembered
-      ? REMEMBERED_DURATION_DAYS * 24 * 60 * 60 * 1000
-      : SESSION_DURATION_HOURS * 60 * 60 * 1000;
+    const durationMs = remembered ? REMEMBERED_DURATION_DAYS * 24 * 60 * 60 * 1000 : SESSION_DURATION_HOURS * 60 * 60 * 1000;
     const expiresAt = new Date(Date.now() + durationMs);
+    const nowIso = new Date().toISOString();
 
-    // Opportunistically clean expired sessions
-    db.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(
-      new Date().toISOString()
-    );
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(nowIso);
 
-    db.prepare(
-      "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)"
-    ).run(tokenHash, userId, expiresAt.toISOString());
+      const activeSession = db
+        .prepare(
+          "SELECT 1 FROM sessions WHERE user_id = ? AND expires_at > ? LIMIT 1"
+        )
+        .get(userId, nowIso);
+
+      if (activeSession) {
+        db.exec("ROLLBACK");
+        return null;
+      }
+
+      db.prepare(
+        "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)"
+      ).run(tokenHash, userId, expiresAt.toISOString());
+
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
 
     return { token, expiresAt, remembered };
   },
@@ -46,16 +61,13 @@ export const SessionModel = {
 
     const row = db
       .prepare(
-        `SELECT u.id, u.username, u.full_name, u.role_id, u.created_at,
-                r.name AS role_name, s.expires_at
+        `SELECT u.id, u.username, u.full_name, u.role_id, u.created_at, r.name AS role_name, s.expires_at
          FROM sessions s
          JOIN users u ON s.user_id = u.id
          JOIN roles r ON u.role_id = r.id
          WHERE s.token_hash = ?`
       )
-      .get(tokenHash) as unknown as
-      | (UserWithRole & { expires_at: string })
-      | undefined;
+      .get(tokenHash) as unknown as | (UserWithRole & { expires_at: string }) | undefined;
 
     if (!row) {
       return null;

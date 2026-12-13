@@ -5,7 +5,7 @@ import path from "node:path";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const DB_PATH = path.join(DATA_DIR, "qcumps.db");
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 declare global {
   var __qcumpsDb: DatabaseSync | undefined;
@@ -81,6 +81,7 @@ function initializeDatabase(db: DatabaseSync): void {
   upsertRole.run("department", "Same privileges as admin2 (sets and configures data)");
   upsertRole.run("staff", "Same privileges as admin2 (sets and configures data)");
   upsertRole.run("student", "Can only access the attendance system");
+  upsertRole.run("developer", "Full access to all existing system features");
 
   // Migrate any legacy roles from initial bootstrap if present
   const admin1Role = db
@@ -101,7 +102,7 @@ function initializeDatabase(db: DatabaseSync): void {
       "UPDATE users SET role_id = ? WHERE role_id IN (SELECT id FROM roles WHERE name = 'faculty')"
     ).run(deptRole.id);
   }
-  db.prepare("DELETE FROM roles WHERE name NOT IN ('admin1', 'admin2', 'department', 'staff', 'student')").run();
+  db.prepare("DELETE FROM roles WHERE name NOT IN ('admin1', 'admin2', 'department', 'staff', 'student', 'developer')").run();
 
   // Seed default offline accounts per role (only if username does not already exist)
   const seedUsers: Array<{

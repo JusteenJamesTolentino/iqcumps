@@ -1,6 +1,7 @@
 import { RoleModel, type RoleName } from "@/models/role.model";
 import { SessionModel, type CreatedSession } from "@/models/session.model";
 import { UserModel, type UserWithRole } from "@/models/user.model";
+import { ALL_PERMISSIONS } from "@/lib/permissions";
 
 export type Permission =
   | "data:create"
@@ -20,11 +21,12 @@ const ADMIN2_PERMISSIONS: Permission[] = [
 ];
 
 const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
-  admin1: ["data:create", "schedule:read", "schedule:create", "attendance:access"],
+  admin1: ["data:create", "schedule:read", "schedule:create"],
   admin2: ADMIN2_PERMISSIONS,
   department: ADMIN2_PERMISSIONS,
   staff: ADMIN2_PERMISSIONS,
   student: ["attendance:access"],
+  developer: ALL_PERMISSIONS,
 };
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9._-]{3,32}$/;
@@ -76,6 +78,14 @@ export const AuthController = {
     }
 
     const session = SessionModel.create(user.id, remember);
+    if (!session) {
+      return {
+        error:
+          "This account is already signed in. Log out from the other session or wait for it to expire.",
+        status: 409,
+      };
+    }
+
     return {
       user,
       session,
@@ -134,6 +144,13 @@ export const AuthController = {
     });
 
     const session = SessionModel.create(user.id);
+    if (!session) {
+      return {
+        error:
+          "Your account was created, but another session is already active. Sign in after it expires.",
+        status: 409,
+      };
+    }
 
     return {
       user,

@@ -3,7 +3,14 @@ import { AuthController } from "@/controllers/auth.controller";
 import { SESSION_COOKIE_NAME } from "@/models/session.model";
 import type { RoleName } from "@/models/role.model";
 
-const VALID_ROLES: RoleName[] = ["admin1", "admin2", "department", "staff", "student"];
+const VALID_ROLES: RoleName[] = [
+  "admin1",
+  "admin2",
+  "department",
+  "staff",
+  "student",
+  "developer",
+];
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));

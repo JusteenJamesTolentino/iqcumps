@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { getOptionalSessionUser } from "@/lib/session";
 import { hasPermission } from "@/controllers/auth.controller";
 import { ROLE_MAP } from "@/lib/roles";
@@ -19,9 +20,13 @@ export default async function Navbar() {
     <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl dark:border-white/10 dark:bg-[#070b18]/80">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-4 px-4 sm:px-6 lg:px-8">
         <Link href={user ? "/" : "/auth"} className="flex items-center gap-2.5">
-          <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-[11px] font-bold text-white shadow-md shadow-indigo-500/25">
-            QC
-          </span>
+          <Image
+            src="/qcu-logo.png"
+            alt="Quezon City University logo"
+            width={36}
+            height={36}
+            className="size-9 rounded-full object-contain"
+          />
           <span className="hidden sm:block">
             <span className="block text-sm leading-tight font-semibold tracking-tight text-slate-900 dark:text-white">
               QCUMPS
@@ -34,11 +39,7 @@ export default async function Navbar() {
 
         <nav className="ml-4 hidden items-center gap-1 md:flex">
           {links.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white"
-            >
+            <Link key={link.href} href={link.href} className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white" >
               {link.label}
             </Link>
           ))}
@@ -47,14 +48,9 @@ export default async function Navbar() {
         <div className="ml-auto flex items-center gap-2.5">
           {user ? (
             <>
-              <div className="flex items-center gap-2.5 rounded-full border border-slate-200 bg-white py-1 pr-3 pl-1 dark:border-white/10 dark:bg-white/5">
+              <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white py-1 pr-3 pl-1 dark:border-white/10 dark:bg-white/5">
                 <span className="grid size-7 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 text-[10px] font-bold text-white">
-                  {user.full_name
-                    .split(" ")
-                    .filter(Boolean)
-                    .slice(0, 2)
-                    .map((part) => part[0]?.toUpperCase())
-                    .join("")}
+                  {user.full_name .split(" ") .filter(Boolean) .slice(0, 2) .map((part) => part[0]?.toUpperCase()) .join("")}
                 </span>
                 <span className="hidden text-left sm:block">
                   <span className="block max-w-32 truncate text-xs leading-tight font-semibold text-slate-800 dark:text-slate-100">
@@ -71,10 +67,7 @@ export default async function Navbar() {
               <LogoutButton />
             </>
           ) : (
-            <Link
-              href="/auth"
-              className="rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-indigo-500/25 transition hover:brightness-110"
-            >
+            <Link href="/auth" className="rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-indigo-500/25 transition hover:brightness-110" >
               Sign in
             </Link>
           )}
